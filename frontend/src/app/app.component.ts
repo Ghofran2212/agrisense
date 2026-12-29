@@ -13,6 +13,7 @@ import { Auth, errorText } from './api';
         <strong>AgriSense</strong>
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
         <a routerLink="/incidents" routerLinkActive="active">Incidents</a>
+        <a routerLink="/analytics" routerLinkActive="active">Analytics</a>
         <a routerLink="/manage" routerLinkActive="active">Management</a>
         <span class="spacer"></span>
         <span>{{ user.email }}</span>

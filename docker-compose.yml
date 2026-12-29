@@ -1,20 +1,81 @@
+name: agrisense
+
+x-db-env: &db-env
+  DATABASE_URL: mysql://agrisense:${MYSQL_PASSWORD}@mysql:3306/agrisense
+
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: agrisense
       MYSQL_USER: agrisense
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
     ports:
-      - "127.0.0.1:3307:3306"
+      - "127.0.0.1:3307:3306" # loopback only, for local development
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+
+  # One-shot job: migrations then idempotent seed
+  migrate:
+    image: ${DOCKERHUB_USER:-ghofranhajjej}/agrisense-migrate:${IMAGE_TAG:-local}
+    build: { context: ./backend, target: build }
+    command: sh -c "npx prisma migrate deploy && node prisma/seed.mjs && node prisma/seed-rules.mjs"
+    environment:
+      <<: *db-env
+      SEED_PASSWORD: ${SEED_PASSWORD}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  backend:
+    image: ${DOCKERHUB_USER:-ghofranhajjej}/agrisense-backend:${IMAGE_TAG:-local}
+    build: { context: ./backend, target: runtime }
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      JWT_SECRET: ${JWT_SECRET}
+      INGEST_KEY: ${INGEST_KEY}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      OFFLINE_AFTER_SECONDS: ${OFFLINE_AFTER_SECONDS:-30}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: ${DOCKERHUB_USER:-ghofranhajjej}/agrisense-web:${IMAGE_TAG:-local}
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      backend: { condition: service_healthy }
+
+  # Optional: docker compose --profile sim up -d simulator
+  simulator:
+    image: node:22-bookworm-slim
+    profiles: [sim]
+    restart: unless-stopped
+    command: node /sim/simulator.mjs
+    volumes:
+      - ./simulator:/sim:ro
+    environment:
+      API_URL: http://backend:3000/api/v1
+      SEED_PASSWORD: ${SEED_PASSWORD}
+      INGEST_KEY: ${INGEST_KEY}
+      SIM_INTERVAL_MS: ${SIM_INTERVAL_MS:-5000}
+    depends_on:
+      backend: { condition: service_healthy }
 
 volumes:
   mysql_data:
+  caddy_data:

@@ -38,3 +38,13 @@ None to the generated code so far.
 
 ## Known limitations
 No automated tests yet. Audit records and Swagger pages not yet verified in detail.
+
+## DevOps (Docker, CI/CD, deployment)
+Tool: Claude (model Claude Sonnet 5.6), chat interface.
+- Prompts:
+  - "je finni le travaill de code mais il reste la partie devops nous avons travailler ensenble" (with the assessment brief PDF)
+  - "https://github.com/Ghofran2212/agrisense.git"
+- Contribution: Dockerfiles, Compose stack, Caddy configuration, GitHub Actions pipeline, DEPLOYMENT.md, proxy setting in main.ts.
+- Files: backend/Dockerfile, backend/.dockerignore, frontend/Dockerfile, frontend/.dockerignore, frontend/Caddyfile, docker-compose.yml, .env.example, .github/workflows/ci-cd.yml, DEPLOYMENT.md, backend/src/main.ts
+- Verification: to be completed after running the pipeline (Docker was not available to the AI tool).
+- Manual changes: to be completed.
