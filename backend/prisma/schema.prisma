@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PLATFORM_ADMIN
+  FARM_MANAGER
+  OPERATOR
+}
+enum Metric {
+  SOIL_MOISTURE
+  AIR_TEMPERATURE
+  AIR_HUMIDITY
+  WATER_FLOW
+  RESERVOIR_LEVEL
+}
+enum DeviceStatus {
+  ONLINE
+  OFFLINE
+}
+enum RuleType {
+  BELOW
+  ABOVE
+  MISSING
+}
+enum Severity {
+  INFO
+  WARNING
+  CRITICAL
+}
+enum IncidentStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model Organization {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  archived  Boolean    @default(false)
+  users     User[]
+  farms     Farm[]
+  rules     Rule[]
+  incidents Incident[]
+  auditLogs AuditLog[]
+}
+
+model User {
+  id             String         @id @default(uuid())
+  email          String         @unique
+  passwordHash   String
+  role           Role
+  organizationId String?
+  organization   Organization?  @relation(fields: [organizationId], references: [id])
+  refreshTokens  RefreshToken[]
+  assigned       Incident[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+}
+
+model Farm {
+  id             String       @id @default(uuid())
+  name           String
+  archived       Boolean      @default(false)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  zones          Zone[]
+  @@unique([organizationId, name])
+}
+
+model Zone {
+  id              String           @id @default(uuid())
+  name            String
+  archived        Boolean          @default(false)
+  farmId          String
+  farm            Farm             @relation(fields: [farmId], references: [id])
+  crops           Crop[]
+  devices         Device[]
+  recommendations Recommendation[]
+  @@unique([farmId, name])
+}
+
+model Crop {
+  id       String  @id @default(uuid())
+  name     String
+  archived Boolean @default(false)
+  zoneId   String
+  zone     Zone    @relation(fields: [zoneId], references: [id])
+}
+
+model Device {
+  id         String       @id @default(uuid())
+  serial     String       @unique
+  metric     Metric
+  status     DeviceStatus @default(OFFLINE)
+  lastSeenAt DateTime?
+  zoneId     String
+  zone       Zone         @relation(fields: [zoneId], references: [id])
+  readings   Reading[]
+  incidents  Incident[]
+}
+
+model Reading {
+  id         BigInt   @id @default(autoincrement())
+  deviceId   String
+  device     Device   @relation(fields: [deviceId], references: [id])
+  value      Float
+  recordedAt DateTime
+  receivedAt DateTime @default(now())
+  @@unique([deviceId, recordedAt])
+}
+
+model Rule {
+  id              String       @id @default(uuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  metric          Metric
+  type            RuleType
+  threshold       Float?
+  severity        Severity
+  cooldownSeconds Int          @default(300)
+  escalateSeconds Int          @default(900)
+  enabled         Boolean      @default(true)
+  incidents       Incident[]
+}
+
+model Incident {
+  id             String          @id @default(uuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  deviceId       String
+  device         Device          @relation(fields: [deviceId], references: [id])
+  ruleId         String
+  rule           Rule            @relation(fields: [ruleId], references: [id])
+  status         IncidentStatus  @default(OPEN)
+  severity       Severity
+  activeKey      String?         @unique
+  assigneeId     String?
+  assignee       User?           @relation(fields: [assigneeId], references: [id])
+  openedAt       DateTime        @default(now())
+  resolvedAt     DateTime?
+  events         IncidentEvent[]
+  @@index([organizationId, status])
+}
+
+model IncidentEvent {
+  id         String   @id @default(uuid())
+  incidentId String
+  incident   Incident @relation(fields: [incidentId], references: [id])
+  action     String
+  userId     String?
+  createdAt  DateTime @default(now())
+}
+
+model Recommendation {
+  id        String   @id @default(uuid())
+  zoneId    String
+  zone      Zone     @relation(fields: [zoneId], references: [id])
+  priority  Severity
+  reason    String   @db.Text
+  action    String   @db.Text
+  evidence  Json
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id             String        @id @default(uuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  userId         String
+  action         String
+  resource       String
+  resourceId     String
+  createdAt      DateTime      @default(now())
+  @@index([organizationId, createdAt])
+}
