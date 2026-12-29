@@ -1,0 +1,101 @@
+name: CI/CD
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOCKERHUB_USER: ghofranhajjej
+  IMAGE_TAG: ${{ github.sha }}
+  TRIVY: aquasec/trivy:0.69.3
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run test:cov
+      - run: npm run build
+      - uses: actions/upload-artifact@v6
+        with: { name: backend-coverage, path: backend/coverage }
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx --yes oxlint@1.100.0 src
+      - run: npm run build
+
+  # Full stack on a throwaway database, then images are published from main
+  images:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Throwaway environment
+        run: |
+          for v in MYSQL_PASSWORD MYSQL_ROOT_PASSWORD JWT_SECRET SEED_PASSWORD INGEST_KEY; do
+            echo "$v=$(openssl rand -hex 24)" >> .env
+          done
+      - run: docker compose build
+      - name: Stack smoke test
+        run: |
+          docker compose up -d
+          curl -fsS --retry 30 --retry-delay 5 --retry-all-errors http://localhost:8080/api/v1/health
+          . ./.env
+          curl -fsS -H 'content-type: application/json' \
+            -d "{\"email\":\"admin@agrisense.test\",\"password\":\"$SEED_PASSWORD\"}" \
+            http://localhost:8080/api/v1/auth/login > /dev/null
+      - if: failure()
+        run: docker compose logs
+      - name: Vulnerability scan (report)
+        run: |
+          mkdir -p reports
+          for img in backend web migrate; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" image \
+              --scanners vuln --severity HIGH,CRITICAL "$DOCKERHUB_USER/agrisense-$img:$IMAGE_TAG" | tee "reports/trivy-$img.txt"
+          done
+      - uses: actions/upload-artifact@v6
+        with: { name: trivy-reports, path: reports }
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ env.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker compose push migrate backend web
+
+  deploy:
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency: production
+    env:
+      TARGET: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: SSH setup
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.VM_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Deploy
+        run: |
+          ssh "$TARGET" 'mkdir -p ~/agrisense'
+          scp -r docker-compose.yml simulator "$TARGET:~/agrisense/"
+          ssh "$TARGET" "cd ~/agrisense && sed -i '/^IMAGE_TAG=/d' .env && printf '\nIMAGE_TAG=%s\n' '$IMAGE_TAG' >> .env && docker compose pull migrate backend web && docker compose up -d --no-build"
+      - name: Smoke test over HTTPS
+        run: curl -fsS --retry 30 --retry-delay 5 --retry-all-errors "https://${{ secrets.VM_HOST }}/api/v1/health"
