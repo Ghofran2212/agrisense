@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } 
 import type { AuthUser } from '../auth/decorators.js';
 import { tenantWhere } from '../auth/tenant.js';
 import { PrismaService } from '../prisma.service.js';
+import { AlertsService } from '../alerts/alerts.service.js';
 import { invalidReason } from './readings.js';
 import { RealtimeGateway } from './realtime.gateway.js';
 
@@ -12,11 +13,11 @@ export class TelemetryService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(TelemetryService.name);
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly db: PrismaService, private readonly realtime: RealtimeGateway) {}
+  constructor(private readonly db: PrismaService, private readonly realtime: RealtimeGateway, private readonly alerts: AlertsService) {}
 
   onModuleInit() {
     this.timer = setInterval(() => {
-      this.markOffline().catch((error) => this.logger.error('Offline check failed', error.stack));
+      this.markOffline().then(() => this.alerts.checkMissing()).catch((error) => this.logger.error('Offline check failed', error.stack));
     }, 10_000);
   }
   onModuleDestroy() {
@@ -57,6 +58,7 @@ export class TelemetryService implements OnModuleInit, OnModuleDestroy {
         this.realtime.publish(device.zone.farm.organizationId, 'reading', {
           deviceId: device.id, serial, metric: device.metric, value, recordedAt: at, status: fresh ? 'ONLINE' : device.status,
         });
+        if (fresh) await this.alerts.onReading(device, value as number, at);
       }
     }
     return result;

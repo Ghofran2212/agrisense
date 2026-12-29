@@ -23,7 +23,7 @@ export class RealtimeGateway implements OnGatewayConnection {
     }
   }
 
-  publish(organizationId: string, event: 'reading' | 'device-status', payload: unknown) {
+  publish(organizationId: string, event: 'reading' | 'device-status' | 'incident', payload: unknown) {
     this.server.to(['org:' + organizationId, 'admin']).emit(event, payload);
   }
 }
