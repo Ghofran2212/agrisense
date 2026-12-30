@@ -1,50 +1,182 @@
-# AI usage
+# AI Usage and Transparency
 
-Tool: Claude (model Claude Sonnet 5.6), chat interface.
-Prompts are copied as typed (French, typos included).
+## 1. Overview
 
-## 1. Planning and project setup
-- Prompts:
-  - "je partage avec vous un test technique nous avons faire ce travail ensenble"
-  - (attached the assessment brief PDF)
-  - "je fait quoi"
-  - "et ce que ajourdhuoi on va finir"
-- Contribution: analysis of the brief, work plan, data model draft, setup commands, docker-compose.yml.
-- Files: docker-compose.yml, .env.example, .gitignore, AI_USAGE.md
-- Verification: MySQL container reported "healthy".
+AI tools were used during the development and documentation of AgriSense to support project planning, implementation, troubleshooting and DevOps activities.
 
-## 2. Database schema
-- Prompts:
-  - "donne drectiment le code vers le termiaill de vs code"
-  - (pasted terminal errors from PowerShell, npm and Prisma)
-- Contribution: Prisma schema, fixes for installation errors.
-- Files: backend/prisma/schema.prisma, backend/.npmrc
-- Verification: initial migration applied to the local database.
+The project author remains responsible for reviewing, validating and testing the generated outputs.
 
-## 3. Authentication and roles
-- Prompts: (pasted package.json, tsconfig.json and main.ts)
-- Contribution: script setup-auth.mjs generating authentication, session rotation, role guard, health check and seed data.
-- Files: backend/src/main.ts, env.ts, app.module.ts, prisma.service.ts, health.controller.ts, src/auth/*, prisma/seed.mjs
-- Verification: server started; login with a seeded manager account succeeded.
+## 2. AI Tools Used
 
-## 4. Farm management, devices, audit, Swagger
-- Prompts: "s affche oui" (confirmation to continue)
-- Contribution: script setup-farms.mjs generating the catalog module.
-- Files: backend/src/catalog/*, src/app.module.ts, src/main.ts
-- Verification: a manager from another organization tried to rename a farm and received 404.
+| Tool | Model | Main usage |
+|---|---|---|
+| Claude | Claude Sonnet 5.6 | Project planning, code generation, database design and DevOps implementation assistance |
+| ChatGPT | GPT-6 | Technical troubleshooting, test-result analysis and documentation preparation |
 
-## Manual changes
-None to the generated code so far.
+## 3. Planning and Project Setup
 
-## Known limitations
-No automated tests yet. Audit records and Swagger pages not yet verified in detail.
+**Tool:** Claude
 
-## DevOps (Docker, CI/CD, deployment)
-Tool: Claude (model Claude Sonnet 5.6), chat interface.
-- Prompts:
-  - "je finni le travaill de code mais il reste la partie devops nous avons travailler ensenble" (with the assessment brief PDF)
-  - "https://github.com/Ghofran2212/agrisense.git"
-- Contribution: Dockerfiles, Compose stack, Caddy configuration, GitHub Actions pipeline, DEPLOYMENT.md, proxy setting in main.ts.
-- Files: backend/Dockerfile, backend/.dockerignore, frontend/Dockerfile, frontend/.dockerignore, frontend/Caddyfile, docker-compose.yml, .env.example, .github/workflows/ci-cd.yml, DEPLOYMENT.md, backend/src/main.ts
-- Verification: to be completed after running the pipeline (Docker was not available to the AI tool).
-- Manual changes: to be completed.
+Contributions:
+- Analysis of the technical assessment.
+- Project planning and implementation guidance.
+- Initial database design.
+- Docker Compose configuration assistance.
+- Environment and Git configuration assistance.
+
+Files involved:
+- `docker-compose.yml`
+- `.env.example`
+- `.gitignore`
+- `AI_USAGE.md`
+
+Verification:
+- MySQL container reported a healthy status.
+
+## 4. Database Schema
+
+**Tool:** Claude
+
+Contributions:
+- Prisma schema generation.
+- Database model design.
+- Troubleshooting Prisma and dependency installation issues.
+
+Files involved:
+- `backend/prisma/schema.prisma`
+- `backend/.npmrc`
+
+Verification:
+- Initial database migration was applied successfully.
+- The Prisma schema was inspected during documentation preparation.
+
+## 5. Authentication and Authorization
+
+**Tool:** Claude
+
+Contributions:
+- Authentication implementation assistance.
+- JWT-based authentication.
+- Refresh-token management.
+- Role-based access control.
+- Health endpoint and seed data setup.
+
+Files involved:
+- `backend/src/auth/`
+- `backend/src/main.ts`
+- `backend/src/app.module.ts`
+- `backend/src/health.controller.ts`
+- `backend/prisma/seed.mjs`
+
+Verification:
+- Backend server started successfully.
+- Login with a seeded manager account succeeded.
+- Authentication and tenant-related tests were subsequently executed.
+
+## 6. Farm Management and Monitoring
+
+**Tool:** Claude
+
+Contributions:
+- Farm and catalog module implementation assistance.
+- Device and monitoring-related functionality.
+- Audit and Swagger integration assistance.
+
+Files involved:
+- `backend/src/catalog/`
+- Related backend modules and application configuration.
+
+Verification:
+- A manager belonging to another organization attempted to rename a farm and received a 404 response.
+
+## 7. DevOps and Deployment
+
+**Tool:** Claude
+
+Contributions:
+- Dockerfiles.
+- Docker Compose configuration.
+- Caddy reverse-proxy configuration.
+- GitHub Actions CI/CD workflow.
+- Deployment documentation.
+- Backend proxy configuration.
+
+Files involved:
+- `backend/Dockerfile`
+- `backend/.dockerignore`
+- `frontend/Dockerfile`
+- `frontend/.dockerignore`
+- `frontend/Caddyfile`
+- `docker-compose.yml`
+- `.github/workflows/ci-cd.yml`
+- `DEPLOYMENT.md`
+- `backend/src/main.ts`
+
+Verification performed:
+- Docker Compose configuration validation succeeded.
+- Backend, frontend and migration Docker images built successfully.
+- GitHub Actions workflow jobs for backend, frontend and image building completed successfully in a recorded run.
+- Deployment was skipped in that run because its execution conditions were not met.
+- Azure VM deployment and application access were tested separately.
+
+## 8. Testing and Quality Validation
+
+**Tool:** ChatGPT
+
+ChatGPT assisted with interpreting test results and documenting the validation process.
+
+Recorded backend test results:
+- 4 test files passed.
+- 33 tests passed.
+- Statement coverage: 97.5%.
+- Branch coverage: 93.02%.
+- Function coverage: 100%.
+- Line coverage: 96.42%.
+
+Additional validation:
+- Backend production build succeeded.
+- Frontend production build succeeded.
+- Frontend Oxlint reported zero warnings and zero errors.
+- Backend lint reported zero errors and two warnings.
+
+No frontend automated test files were identified during the project inspection.
+
+## 9. Documentation Assistance
+
+**Tool:** ChatGPT
+
+ChatGPT assisted in preparing and organizing the following documentation:
+
+- `README.md`
+- `HOW_TO_USE.md`
+- `ARCHITECTURE.md`
+- `DATABASE.md`
+- `API.md`
+- `SECURITY.md`
+- `TESTING.md`
+- `LIMITATIONS.md`
+
+The documentation was prepared using project files, terminal outputs and implementation details supplied during the review.
+
+## 10. Human Review and Responsibility
+
+AI-generated suggestions and code were not treated as automatically correct.
+
+The project author performed validation through:
+- Reviewing project files.
+- Running terminal commands.
+- Building Docker images.
+- Executing backend tests.
+- Building the frontend.
+- Checking application accessibility.
+- Reviewing deployment and CI/CD results.
+
+AI tools were used as development assistants. Final project decisions and validation remain the responsibility of the project author.
+
+## 11. Known Limitations
+
+- Frontend automated test coverage has not yet been established.
+- Two backend lint warnings remain to be reviewed.
+- Some security and operational behaviors require further testing.
+- Container vulnerability reports require regular review.
+- AI-generated code and documentation may require updates as the project evolves.
